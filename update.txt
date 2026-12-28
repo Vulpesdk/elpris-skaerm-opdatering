@@ -1,2 +1,2 @@
-version: 1.0.11
-file: elpris-skaerm-1.0.11.bin
+version: 1.0.12
+file: elpris-skaerm-1.0.12.bin
