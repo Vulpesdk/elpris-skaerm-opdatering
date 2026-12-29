@@ -8,8 +8,7 @@ The displays look here once a day for a newer version of their firmware, each in
 | reTerminal E1002, newer versions | `https://skaerm.rvso.dev/e1002/` |
 | reTerminal E1003 (none released yet) | `https://skaerm.rvso.dev/e1003/` |
 
-The files at the top are the same as in `e1002/`. The last ones must stay there: a display that has been switched off for long
-finds its way through them.
+The files at the top are the same as in `e1002/`. They go away when every display that is out has a newer version than 1.0.13.
 
 - `update.txt`, the `.bin` files and the source zips are written by `scripts/release.ps1` in the project itself. There are
   none until the first release.

@@ -120,7 +120,7 @@ try {
   Test-Case 'a published file in a folder that changes' '^STOPPED .*must not change' { New-Release '1.1' -Text "${e1003}x" -In 'e1003/' -Name 'elpris-skaerm-e1003' }
   Test-Case 'a folder that is emptied' '^STOPPED e1003/update\.txt is missing' { Remove-Item -Recurse "$dir/e1003" }
   Test-Case 'an older version in a folder' '^STOPPED .*older than 1\.1' { New-Release '1.0.8' -Text $e1003 -In 'e1003/' -Name 'elpris-skaerm-e1003'; Remove-Item "$dir/e1003/*-1.1*" }
-  Test-Case 'the top emptied, where a display from a drawer looks' '^STOPPED update\.txt is missing' { Remove-Item "$dir/update.txt", "$dir/*.bin", "$dir/*.zip" }
+  Test-Case 'the top emptied while it is still on the list' '^STOPPED update\.txt is missing' { Remove-Item "$dir/update.txt", "$dir/*.bin", "$dir/*.zip" }
   $base = $good
 
   # Published before this check, or past it: it must be possible to repair

@@ -23,8 +23,8 @@ $slot = 0x380000  # packages/partitions.csv
 
 function Invoke-Git { $said = git -C $Folder @args; if ($LASTEXITCODE) { throw "git $args failed." }; $said }
 
-# Where displays look, and which firmware is for them. The top: the E1002 up to version 1.0.13. Its last files must stay there
-# also when new versions no longer go there, or a display that has been switched off for long never finds the folder.
+# Where displays look, and which firmware is for them. The top: the E1002 up to version 1.0.13. When
+# every display that is out has a newer one, take it out of this list, and the rule at the end, and delete the files there.
 $places = [ordered]@{ '' = 'elpris-skaerm'; 'e1002/' = 'elpris-skaerm'; 'e1003/' = 'elpris-skaerm-e1003' }
 
 $files = @(Invoke-Git ls-files)
@@ -88,7 +88,7 @@ if (-not $ready.Count) {
   Write-Host 'Nothing has been released yet.'
   return
 }
-# While both are in use. To stop putting new versions at the top, take this out
+# While both are in use
 if ($ready['e1002/'] -and $ready['e1002/'] -cne $ready['']) { throw "e1002/ has version $($ready['e1002/']), but the top, where older displays look, has $($ready[''])." }
 Write-Host "Version $($ready['']) is ready for the displays."
 foreach ($place in $ready.Keys) { if ($place) { Write-Host "$place has version $($ready[$place])." } }
