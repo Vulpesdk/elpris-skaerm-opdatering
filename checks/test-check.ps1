@@ -19,26 +19,36 @@ function Get-KeyPart($Key) {
   [array]::Reverse($public.Exponent); $public.Exponent.CopyTo($part, 384)
   , $part
 }
-function New-Source([string]$Version, [string]$File = "elpris-skaerm-$Version/LICENSE") {
-  $zip = [IO.Compression.ZipArchive]::new([IO.File]::Create("$dir/elpris-skaerm-$Version-source.zip"), 'Create')
+function New-Source([string]$Version, [string]$File = "elpris-skaerm-$Version/LICENSE", [string]$In = '', [string]$Name = 'elpris-skaerm') {
+  $zip = [IO.Compression.ZipArchive]::new([IO.File]::Create("$dir/$In$Name-$Version-source.zip"), 'Create')
   $null = $zip.CreateEntry($File)
   $zip.Dispose()
 }
-function New-Release([string]$Version, [string]$Inside = $Version, $Key = $keys[0], [string]$Text = "`0https://skaerm.rvso.dev/`0update.txt`0", [int]$Size = 8192) {
+function New-Release([string]$Version, [string]$Inside = $Version, $Key = $keys[0], [string]$Text = "`0https://skaerm.rvso.dev/`0update.txt`0", [int]$Size = 8192,
+                     [string]$In = '', [string]$Name = 'elpris-skaerm', [string]$NameInside = $Name) {
+  if ($In) { $null = New-Item -ItemType Directory "$dir/$In" -Force }
   $f = [byte[]]::new($Size)
   $f[0] = 0xE9; $f[1] = 1; $f[23] = 1
   [BitConverter]::GetBytes([uint32]($Size - 32 - 16 - 32)).CopyTo($f, 28)
   [BitConverter]::GetBytes([uint32]2882360370).CopyTo($f, 32)
   [Text.Encoding]::ASCII.GetBytes($Inside).CopyTo($f, 48)
+  [Text.Encoding]::ASCII.GetBytes($NameInside).CopyTo($f, 80)
   [Text.Encoding]::ASCII.GetBytes($Text).CopyTo($f, 3000)
   $signature = $Key.SignHash($sha.ComputeHash($f), 'SHA256', [Security.Cryptography.RSASignaturePadding]::Pss)
   [array]::Reverse($signature)
   $block = [byte[]]::new(4096)
   $block[0] = 0xE7; $block[1] = 2
   (Get-KeyPart $Key).CopyTo($block, 36); $signature.CopyTo($block, 812)
-  [IO.File]::WriteAllBytes("$dir/elpris-skaerm-$Version.bin", [byte[]]($f + $block))
-  New-Source $Version
-  [IO.File]::WriteAllText("$dir/update.txt", "version: $Version`nfile: elpris-skaerm-$Version.bin`n")
+  [IO.File]::WriteAllBytes("$dir/$In$Name-$Version.bin", [byte[]]($f + $block))
+  New-Source $Version -In $In -Name $Name
+  [IO.File]::WriteAllText("$dir/${In}update.txt", "version: $Version`nfile: $Name-$Version.bin`n")
+}
+# What a version puts here for all boards: in their folders, and at the top for displays that only look there
+$e1002 = "`0https://skaerm.rvso.dev/e1002/`0update.txt`0"; $e1003 = "`0https://skaerm.rvso.dev/e1003/`0update.txt`0"
+function New-Version([string]$Version) {
+  New-Release $Version -Text $e1002
+  New-Release $Version -Text $e1002 -In 'e1002/'
+  New-Release $Version -Text $e1003 -In 'e1003/' -Name 'elpris-skaerm-e1003'
 }
 function Set-List([string]$Text) { [IO.File]::WriteAllText("$dir/update.txt", $Text) }
 # Each case starts from what is published, changes something, and tells what check.ps1 must say
@@ -89,6 +99,29 @@ try {
   Test-Case 'update.txt that names nothing' '^STOPPED .*names, is missing' { [IO.File]::WriteAllText("$dir/update.txt", "version: 1.1`nfile: elpris-skaerm-1.1.bin`n") }
   Test-Case 'update.txt with another file' '^STOPPED update\.txt cannot be read' { [IO.File]::WriteAllText("$dir/update.txt", "version: 1.1`nfile: elpris-skaerm-1.0.9.bin`n") }
   Test-Case 'update.txt that is gone' '^STOPPED update\.txt is missing' { Remove-Item "$dir/update.txt" }
+
+  # A folder for each board
+  Test-Case 'the folder of the E1002, with what is at the top' '^Version 1\.0\.9 is ready' {
+    $null = New-Item -ItemType Directory "$dir/e1002"; Copy-Item "$dir/update.txt", "$dir/elpris-skaerm-1.0.9*" "$dir/e1002" }
+  Test-Case 'a version for every board' '(?s)^Version 1\.1 is ready.*e1002/.*e1003/' { New-Version '1.1' }
+  Test-Case 'a folder nobody looks in' '^STOPPED .*does not belong' { New-Release '1.1' -In 'e1009/' }
+  Test-Case 'a firmware that looks in a folder with nothing in it' '^STOPPED .*does not look for' { New-Release '1.1' -Text $e1002 }
+  Test-Case 'the E1003 with a firmware that looks in the folder of the E1002' '^STOPPED .*does not look for' { New-Version '1.1'; New-Release '1.1' -Text $e1002 -In 'e1003/' -Name 'elpris-skaerm-e1003' }
+  Test-Case 'a file of the E1002 in the folder of the E1003' '^STOPPED .*does not belong' { New-Version '1.1'; Copy-Item "$dir/elpris-skaerm-1.1.bin" "$dir/e1003/" }
+  Test-Case 'a file of the E1003 at the top' '^STOPPED .*does not belong' { New-Version '1.1'; Copy-Item "$dir/e1003/elpris-skaerm-e1003-1.1.bin" $dir }
+  Test-Case 'the firmware of the E1002 under the name of the E1003' '^STOPPED .*is for elpris-skaerm,' { New-Version '1.1'; New-Release '1.1' -Text $e1003 -In 'e1003/' -Name 'elpris-skaerm-e1003' -NameInside 'elpris-skaerm' }
+  Test-Case 'update.txt of the E1002 in the folder of the E1003' '^STOPPED e1003/update\.txt cannot be read' { New-Version '1.1'; Copy-Item "$dir/update.txt" "$dir/e1003/" -Force }
+  Test-Case 'the top forgotten' '^STOPPED .*e1002/ has version 1\.1, but the top' { New-Release '1.1' -Text $e1002 -In 'e1002/' }
+  Invoke-Git checkout --quiet --detach $base
+  New-Version '1.1'
+  Invoke-Git add --all; Invoke-Git commit --quiet -m folders
+  $good, $base = $base, (Invoke-Git rev-parse HEAD)
+  Test-Case 'the next version for every board' '^Version 1\.2 is ready' { New-Version '1.2' }
+  Test-Case 'a published file in a folder that changes' '^STOPPED .*must not change' { New-Release '1.1' -Text "${e1003}x" -In 'e1003/' -Name 'elpris-skaerm-e1003' }
+  Test-Case 'a folder that is emptied' '^STOPPED e1003/update\.txt is missing' { Remove-Item -Recurse "$dir/e1003" }
+  Test-Case 'an older version in a folder' '^STOPPED .*older than 1\.1' { New-Release '1.0.8' -Text $e1003 -In 'e1003/' -Name 'elpris-skaerm-e1003'; Remove-Item "$dir/e1003/*-1.1*" }
+  Test-Case 'the top emptied, where a display from a drawer looks' '^STOPPED update\.txt is missing' { Remove-Item "$dir/update.txt", "$dir/*.bin", "$dir/*.zip" }
+  $base = $good
 
   # Published before this check, or past it: it must be possible to repair
   Invoke-Git checkout --quiet --detach $base

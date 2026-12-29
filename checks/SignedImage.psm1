@@ -8,11 +8,20 @@ $script:BlockSize = 1216   # one signature; there is room for three
 
 <# The version in esp_app_desc_t, which follows the image's two headers #>
 function Get-ImageVersion([byte[]]$Image) {
-  if ($Image.Length -lt 80 -or $Image[0] -ne 0xE9 -or [BitConverter]::ToUInt32($Image, 32) -ne 2882360370) {  # 0xABCD5432, which PowerShell reads as negative
+  if ($Image.Length -lt 112 -or $Image[0] -ne 0xE9 -or [BitConverter]::ToUInt32($Image, 32) -ne 2882360370) {  # 0xABCD5432, which PowerShell reads as negative
     throw 'This is not a firmware file for the display.'
   }
   [Text.Encoding]::ASCII.GetString($Image, 48, 32).Split([char]0)[0]
 }
+
+<# The name of the program in it, which tells the board (Get-BoardProgram). A display refuses another name than its own #>
+function Get-ImageName([byte[]]$Image) {
+  $null = Get-ImageVersion $Image
+  [Text.Encoding]::ASCII.GetString($Image, 80, 32).Split([char]0)[0]
+}
+
+<# What the firmware of a board is called, in it and as a file, and its YAML file. Displays know theirs by it: never change one #>
+function Get-BoardProgram([string]$Board) { $Board -eq 'e1002' ? 'elpris-skaerm' : "elpris-skaerm-$Board" }
 
 <# How long the image is, without what fills up the last sector and the signature #>
 function Get-ImageLength([byte[]]$Image) {
@@ -66,10 +75,10 @@ function Get-TrustedKey([string]$Yaml) {
   $digests
 }
 
-<# Where displays look for new firmware: a folder, always over https #>
-function Get-UpdateAddress([string]$Yaml) {
+<# Where the displays of a board look for new firmware: a folder, always over https #>
+function Get-UpdateAddress([string]$Yaml, [string]$Board) {
   $found = [regex]::Matches((Get-Content $Yaml -Raw), '(?m)^  update_address: "([^"\r\n]*)"')
-  $address = $found.Count -eq 1 ? $found[0].Groups[1].Value : ''
+  $address = $found.Count -eq 1 ? $found[0].Groups[1].Value.Replace('${board}', $Board) : ''
   if ($address -cnotmatch '\Ahttps://[A-Za-z0-9.-]+(:[0-9]+)?/([A-Za-z0-9._~-]+/)*\z') {
     throw "update_address in $Yaml must be https://.../, with the slash at the end, but is '$address'. Displays with this firmware would never find the next one."
   }
@@ -84,7 +93,7 @@ function Test-ImageText([byte[]]$Image, [string]$Text) {
 <# The NAMES of the values in a secrets file whose text is in the firmware file. Never shows a value. #>
 function Find-Secret([byte[]]$File, [string]$SecretsFile) {
   $text = [Text.Encoding]::Latin1.GetString($File)
-  foreach ($line in [IO.File]::ReadAllLines($SecretsFile)) {
+  foreach ($line in [IO.File]::ReadAllLines((Convert-Path -LiteralPath $SecretsFile))) {
     if ($line -notmatch '^\s*([\w-]+)\s*:\s*(.+?)\s*$') { continue }
     $name = $Matches[1]
     $value = $Matches[2]
@@ -105,4 +114,4 @@ function Test-NewerVersion([string]$Candidate, [string]$Than) {
   $false
 }
 
-Export-ModuleMember -Function Get-ImageVersion, Get-SigningKey, Get-TrustedKey, Get-UpdateAddress, Test-ImageText, Find-Secret, Test-NewerVersion
+Export-ModuleMember -Function Get-ImageVersion, Get-ImageName, Get-BoardProgram, Get-SigningKey, Get-TrustedKey, Get-UpdateAddress, Test-ImageText, Find-Secret, Test-NewerVersion
