@@ -1,6 +1,14 @@
 # Updates for Elpris-skærm
 
-The displays look here once a day, at `https://skaerm.rvso.dev/`, for a newer version of their firmware.
+The displays look here once a day for a newer version of their firmware, each in its own folder:
+
+| Display | Address |
+|---|---|
+| reTerminal E1002, version 1.0.13 or older | `https://skaerm.rvso.dev/` |
+| reTerminal E1002, newer versions | `https://skaerm.rvso.dev/e1002/` |
+| reTerminal E1003 (none released yet) | `https://skaerm.rvso.dev/e1003/` |
+
+The files at the top are the same as in `e1002/`. They go away when every display that is out has a newer version than 1.0.13.
 
 - `update.txt`, the `.bin` files and the source zips are written by `scripts/release.ps1` in the project itself. There are
   none until the first release.
