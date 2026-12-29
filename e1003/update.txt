@@ -1,0 +1,2 @@
+version: 1.0.14
+file: elpris-skaerm-e1003-1.0.14.bin
